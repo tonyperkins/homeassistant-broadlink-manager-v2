@@ -8,6 +8,13 @@
         <h3 :title="device.name">{{ device.name }}</h3>
         <div class="device-labels">
           <span class="device-type">{{ deviceTypeLabel }}</span>
+          <span
+            v-if="device.stateless"
+            class="stateless-badge"
+            title="Stateless mode: generates individual button entities instead of a stateful entity"
+          >
+            Stateless
+          </span>
         </div>
       </div>
       <img 
@@ -304,6 +311,18 @@ onMounted(async () => {
 
 .device-info h3 {
   padding-right: 36px;
+}
+
+.stateless-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(var(--ha-warning-rgb, 255, 152, 0), 0.15);
+  color: var(--ha-warning-color, #ff9800);
+  border: 1px solid rgba(var(--ha-warning-rgb, 255, 152, 0), 0.35);
+  cursor: help;
 }
 
 /* Tag backgrounds imported from card-styles.css */

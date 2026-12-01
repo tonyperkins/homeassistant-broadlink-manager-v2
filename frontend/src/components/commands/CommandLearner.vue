@@ -280,11 +280,19 @@
           </div>
         </div>
 
-        <!-- Result Message (success only) -->
+        <!-- Result Message -->
         <!-- Test command success is shown inline on the command row -->
-        <!-- Hide during learning to prevent showing old success message -->
+        <!-- Hide success during learning to prevent showing old success message -->
         <div v-if="resultMessage && resultType === 'success' && !resultMessage.includes('sent successfully') && !learning" class="result-message success">
           <i class="mdi mdi-check-circle"></i>
+          <p>{{ resultMessage }}</p>
+        </div>
+        <div v-if="resultMessage && resultType === 'error' && !learning" class="result-message error">
+          <i class="mdi mdi-alert-circle"></i>
+          <p>{{ resultMessage }}</p>
+        </div>
+        <div v-if="resultMessage && resultType === 'warning'" class="result-message warning">
+          <i class="mdi mdi-alert"></i>
           <p>{{ resultMessage }}</p>
         </div>
         </form>
@@ -587,6 +595,7 @@ import ConfirmDialog from '../common/ConfirmDialog.vue'
 import { copyToClipboard, downloadFile } from '@/utils/clipboard'
 import { useDeviceStore } from '@/stores/devices'
 import { getOtherDeviceCommands } from '@/utils/commandSuggestions'
+import { parseDirectLearningStream, extractErrorMessage } from '@/utils/directLearningStream'
 
 const props = defineProps({
   device: {
@@ -1042,6 +1051,13 @@ const startLearning = async () => {
     return
   }
 
+  const entityId = selectedBroadlink.value || props.device.broadlink_entity
+  if (!entityId) {
+    resultMessage.value = 'No Broadlink remote device is assigned to this device. Edit the device to select one.'
+    resultType.value = 'error'
+    return
+  }
+
   learning.value = true
   learningPhase.value = 'preparing'
   
@@ -1125,7 +1141,7 @@ const startLearning = async () => {
     }
   } catch (error) {
     console.error('Learning error:', error)
-    resultMessage.value = error.message || 'Error learning command'
+    resultMessage.value = extractErrorMessage(error, 'Error learning command')
     resultType.value = 'error'
     learning.value = false
     learningPhase.value = ''
@@ -1133,7 +1149,7 @@ const startLearning = async () => {
 }
 
 const startDirectLearning = async (actualCommand, commandType, frequency) => {
-  learningPhase.value = 'learning'
+  learningPhase.value = 'preparing'
   resultMessage.value = ''
   resultType.value = ''
 
@@ -1153,47 +1169,18 @@ const startDirectLearning = async (actualCommand, commandType, frequency) => {
       payload.rf_frequency = frequency
     }
 
-    // Use axios with responseType 'stream' to get SSE events
+    // Use axios with responseType 'text' to read SSE events
     const response = await api.post('/api/commands/learn/direct/stream', payload, {
       responseType: 'text',
+      timeout: 65000,
       onDownloadProgress: (progressEvent) => {
-        const text = progressEvent.event.target.responseText
-        const lines = text.split('\n')
-        
-        for (const line of lines) {
-          if (!line.startsWith('data: ')) continue
-          let event
-          try { event = JSON.parse(line.slice(6)) } catch { continue }
-
-          learningStatusMessage.value = event.message || ''
-
-          if (event.status === 'error') {
-            throw new Error(event.message || 'Learning failed')
-          }
-
-          if (event.status === 'complete') {
-            learningPhase.value = 'complete'
-            resultMessage.value = ''
-            resultType.value = ''
-
-            // Add to learned commands list
-            const existingCommand = learnedCommands.value.find(cmd => cmd.name === actualCommand)
-            if (!existingCommand) {
-              learnedCommands.value.push({ name: actualCommand, type: 'rf' })
-            }
-            const untrackedIndex = untrackedCommands.value.indexOf(actualCommand)
-            if (untrackedIndex > -1) untrackedCommands.value.splice(untrackedIndex, 1)
-
-            commandName.value = ''
-            customCommandName.value = ''
-            // Keep RF frequency for next command (don't clear)
-
-            emit('learned', {
-              deviceId: props.device.id,
-              commandName: actualCommand,
-              commandType: 'rf'
-            })
-          }
+        const text = progressEvent.event?.target?.responseText || ''
+        const parsed = parseDirectLearningStream(text)
+        if (parsed.lastMessage) {
+          learningStatusMessage.value = parsed.lastMessage
+        }
+        if (['ready', 'learning', 'captured', 'saving'].includes(parsed.lastStatus)) {
+          learningPhase.value = 'learning'
         }
       }
     })
@@ -1201,9 +1188,45 @@ const startDirectLearning = async (actualCommand, commandType, frequency) => {
     if (response.status !== 200) {
       throw new Error(`HTTP ${response.status}`)
     }
+
+    const parsed = parseDirectLearningStream(
+      typeof response.data === 'string' ? response.data : ''
+    )
+
+    if (parsed.errorMessage) {
+      throw new Error(parsed.errorMessage)
+    }
+
+    if (!parsed.completed) {
+      throw new Error(
+        'Direct learning ended unexpectedly. Check the Broadlink Manager logs or try Legacy learning mode.'
+      )
+    }
+
+    learningPhase.value = 'complete'
+    resultMessage.value = ''
+    resultType.value = ''
+
+    // Add to learned commands list
+    const existingCommand = learnedCommands.value.find(cmd => cmd.name === actualCommand)
+    if (!existingCommand) {
+      learnedCommands.value.push({ name: actualCommand, type: commandType })
+    }
+    const untrackedIndex = untrackedCommands.value.indexOf(actualCommand)
+    if (untrackedIndex > -1) untrackedCommands.value.splice(untrackedIndex, 1)
+
+    commandName.value = ''
+    customCommandName.value = ''
+    // Keep RF frequency for next command (don't clear)
+
+    emit('learned', {
+      deviceId: props.device.id,
+      commandName: actualCommand,
+      commandType
+    })
   } catch (error) {
-    console.error('Direct RF learning error:', error)
-    resultMessage.value = error.response?.data?.error || error.message || 'Error learning RF command'
+    console.error('Direct learning error:', error)
+    resultMessage.value = extractErrorMessage(error, 'Error learning command')
     resultType.value = 'error'
   } finally {
     learning.value = false
@@ -2114,6 +2137,12 @@ const copyCommandCode = async (commandName) => {
   background: rgba(var(--ha-error-rgb), 0.1);
   border: 1px solid var(--ha-error-color);
   color: var(--ha-error-color);
+}
+
+.result-message.warning {
+  background: rgba(var(--ha-warning-rgb, 255, 152, 0), 0.1);
+  border: 1px solid var(--ha-warning-color, #ff9800);
+  color: var(--ha-warning-color, #ff9800);
 }
 
 .result-message i {

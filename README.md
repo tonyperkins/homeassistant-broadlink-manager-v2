@@ -373,15 +373,14 @@ Enables automatic discovery of Broadlink devices on your network. Default is tru
 
 ### Learning Commands
 
-1. **Access the Web Interface**: After starting the add-on, navigate to `http://homeassistant.local:8099` in your web browser
-2. **Select Device**: Choose your Broadlink device from the dropdown
-3. **Choose Room and Device**: Select the room and device name for organizing commands
-4. **Learn Commands**: 
-   - Add command names using the "Add Command" field
-   - Click "Learn" next to each command
-   - Follow the on-screen instructions to press your remote buttons
-5. **Test Commands**: Use the "Test" button to verify learned commands work correctly
-6. **Manage Commands**: View all learned commands and organize them by device
+1. **Access the Web Interface**: Open **Broadlink Manager** from the Home Assistant sidebar (or navigate to `http://homeassistant.local:8099`)
+2. **Add a Managed Device**: Click **Add Device**, enter a name (e.g., `Family Room TV`), pick an **Entity Type** (Light, Fan, Switch, Media Player, Cover, or Climate with SmartIR), and select the **Remote Device** (your Broadlink blaster)
+3. **Open Manage Commands**: Click the remote icon (**Manage Commands**) on the device card
+4. **Learn Commands**:
+   - Choose **Command Type** (`IR` or `RF`) and **Learning Method** (`Direct` or `Legacy`)
+   - Under **Command Name**, pick a **Suggested Command** (e.g., `turn_on`, `volume_up`, `source_hdmi1`) for standard entity controls, or select **Custom command...** to type your own name (e.g., `button_1`)
+   - Click **Learn Command** and press the button on your physical remote when prompted
+5. **Test & Manage Commands**: Use the play button on each learned command to test it, or use the copy, rename, repeat count, and delete icons to manage commands
 
 ### Auto-Generating Home Assistant Entities
 
@@ -418,8 +417,10 @@ The add-on can automatically create Home Assistant entities from your learned co
   - Automatic percentage-based speed control
   - Direction control (forward/reverse) included by default
   - Supports 1-6 speed levels
-- **Switch**: Requires `on` and `off` commands (or `toggle`)
-- **Media Player**: Coming soon
+- **Switch**: Requires `turn_on` and `turn_off` commands (or `toggle`)
+- **Media Player**: Requires `turn_on`/`turn_off` (or `toggle`), plus optional `volume_up`, `volume_down`, `volume_mute`, playback controls, and `source_*` commands (any extra custom commands become button entities)
+- **Cover**: Supports `open`, `close`, `stop`, tilt, and `position_*` commands
+- **Stateless Mode**: Enable **Stateless Device** on any Broadlink device to generate individual button entities for every command instead of a stateful entity
 
 #### Command Naming Conventions
 

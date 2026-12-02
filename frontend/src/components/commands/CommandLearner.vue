@@ -763,8 +763,9 @@ watch(() => props.device, async (newDevice, oldDevice) => {
 onMounted(async () => {
   await loadBroadlinkDevices()
   
-  // Load commands from devices.json (no syncing from .storage files)
-  await loadLearnedCommands()
+  // Always fetch fresh commands from the API on mount for Broadlink devices
+  // so commands resolved from 'pending' in the background aren't shown stale
+  await loadLearnedCommands(!isSmartIR.value)
   
   // Load untracked commands from storage
   await loadUntrackedCommands()
@@ -890,9 +891,15 @@ const loadLearnedCommands = async (forceReload = false) => {
         // Force reload from API to get updated command types
         console.log('🔄 Force reloading commands from API after sync')
         try {
-          const response = await api.get(`/api/commands/${props.device.id}`)
+          const response = await api.get(`/api/commands/${props.device.id}`, {
+            params: { _t: Date.now() }
+          })
           const commands = response.data.commands || {}
           console.log('📦 Raw commands from API:', commands)
+
+          // Keep the parent device store in sync so closing and reopening
+          // Manage Commands never reverts resolved commands back to 'pending'
+          deviceStore.updateDeviceCommands(props.device.id, commands)
           
           learnedCommands.value = Object.entries(commands).map(([name, data]) => {
             console.log(`  Command '${name}':`, data, `(type: ${typeof data})`)

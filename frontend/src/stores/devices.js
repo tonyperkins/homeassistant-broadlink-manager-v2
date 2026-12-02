@@ -24,6 +24,13 @@ export const useDeviceStore = defineStore('devices', {
   },
   
   actions: {
+    updateDeviceCommands(deviceId, commands) {
+      const device = this.devices.find(d => d.id === deviceId)
+      if (device) {
+        device.commands = { ...commands }
+      }
+    },
+
     async loadDevices(bustCache = false) {
       this.loading = true
       this.error = null

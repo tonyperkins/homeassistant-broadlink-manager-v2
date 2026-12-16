@@ -6,6 +6,7 @@ Tests configuration loading for both Supervisor and standalone modes
 import pytest
 import json
 import tempfile
+import yaml
 from pathlib import Path
 from unittest.mock import Mock, patch, mock_open
 import sys
@@ -480,6 +481,40 @@ class TestGetPackageOutputPath:
         with patch.dict(os.environ, {"PACKAGE_OUTPUT_PATH": "   "}, clear=True):
             loader = ConfigLoader()
             assert loader.get_package_output_path() is None
+
+
+@pytest.mark.unit
+class TestAddonConfigYaml:
+    """Test Home Assistant add-on config.yaml integrity (regression tests for issue #62)"""
+
+    def test_options_exist_in_schema(self):
+        """Every key in config.yaml options must exist in schema so Supervisor does not warn"""
+        config_path = Path(__file__).resolve().parents[2] / "config.yaml"
+        with open(config_path, "r", encoding="utf-8") as f:
+            addon_config = yaml.safe_load(f)
+
+        options = addon_config.get("options", {})
+        schema = addon_config.get("schema", {})
+
+        missing_from_schema = set(options.keys()) - set(schema.keys())
+        assert not missing_from_schema, (
+            f"config.yaml options missing from schema: {sorted(missing_from_schema)}"
+        )
+        assert set(options.keys()) == set(schema.keys())
+
+    def test_supervisor_auth_options_not_in_addon_config(self):
+        """Supervisor mode uses SUPERVISOR_TOKEN and http://supervisor/core, not add-on options"""
+        config_path = Path(__file__).resolve().parents[2] / "config.yaml"
+        with open(config_path, "r", encoding="utf-8") as f:
+            addon_config = yaml.safe_load(f)
+
+        options = addon_config.get("options", {})
+        schema = addon_config.get("schema", {})
+
+        assert "ha_url" not in options
+        assert "ha_token" not in options
+        assert "ha_url" not in schema
+        assert "ha_token" not in schema
 
 
 if __name__ == "__main__":

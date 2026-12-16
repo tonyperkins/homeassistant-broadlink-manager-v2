@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.5.1-beta.15] - 2026-12-16
+
+### Fixed
+- Remove unused `ha_url` and `ha_token` defaults from add-on `config.yaml` options to stop Home Assistant Supervisor schema warnings (#62)
+
+
 ## [0.5.1-beta.14] - 2026-12-02
 
 ### Fixed

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.5.1-beta.16] - 2026-12-20
+
+### Fixed
+- Direct IR and RF learning can use the selected device’s saved connection when Home Assistant cannot supply details for the same remote (#59).
+
 ## [0.5.1-beta.15] - 2026-12-16
 
 ### Fixed

@@ -1632,6 +1632,28 @@ def check_pending_commands():
 # Direct Learning Endpoints (New Hybrid Approach)
 
 
+def _learning_connection(server, device_id, entity_id):
+    """Recover saved details after HA lookup fails, only for the selected remote."""
+    device = server.device_manager.get_device(device_id)
+    if not device or device.get("broadlink_entity") != entity_id:
+        return None
+    saved = device.get("connection")
+    if not isinstance(saved, dict) or not saved.get("host"):
+        return None
+    mac = saved.get("mac")
+    kind = saved.get("type")
+    if not isinstance(mac, str) or type(kind) is not int or not 0 < kind <= 0xFFFF:
+        return None
+    try:
+        raw = bytes.fromhex(mac.replace(":", ""))
+    except ValueError:
+        return None
+    if len(raw) != 6:
+        return None
+    return {**saved, "mac_bytes": raw, "type_hex": hex(kind),
+            "model": saved.get("model", "Unknown")}
+
+
 @api_bp.route("/commands/learn/direct/stream", methods=["POST"])
 def learn_command_direct_stream():
     """Learn a command with SSE progress updates"""
@@ -1669,6 +1691,9 @@ def learn_command_direct_stream():
             # Get device connection info (try cache first)
             connection_info = web_server.get_cached_connection_info(entity_id)
 
+            if connection_info and "mac" not in connection_info:
+                # Sending can cache only the fields needed for transmission.
+                connection_info = None
             if not connection_info:
                 yield f"data: {json.dumps({'status': 'connecting', 'message': 'Connecting to device...'})}\n\n"
                 device_manager_bl = BroadlinkDeviceManager(
@@ -1681,6 +1706,8 @@ def learn_command_direct_stream():
                 if connection_info:
                     # Cache for future use
                     web_server.cache_connection_info(entity_id, connection_info)
+                else:
+                    connection_info = _learning_connection(web_server, device_id, entity_id)
             else:
                 yield f"data: {json.dumps({'status': 'connecting', 'message': 'Using cached connection...'})}\n\n"
 
@@ -1893,6 +1920,9 @@ def learn_command_direct():
         # Get device connection info (try cache first)
         connection_info = web_server.get_cached_connection_info(entity_id)
 
+        if connection_info and "mac" not in connection_info:
+            # Sending can cache only the fields needed for transmission.
+            connection_info = None
         if not connection_info:
             device_manager_bl = BroadlinkDeviceManager(
                 ha_url, ha_token, str(web_server.config_loader.get_config_path())
@@ -1902,6 +1932,8 @@ def learn_command_direct():
             if connection_info:
                 # Cache for future use
                 web_server.cache_connection_info(entity_id, connection_info)
+            else:
+                connection_info = _learning_connection(web_server, device_id, entity_id)
 
         if not connection_info:
             return (

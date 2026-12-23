@@ -74,6 +74,7 @@
 
 <script setup>
 import { ref, watch, computed, inject } from 'vue'
+import { THEME_KEY } from '@/utils/theme'
 import { copyToClipboard as copyToClipboardUtil, downloadFile } from '@/utils/clipboard'
 
 const props = defineProps({
@@ -166,7 +167,7 @@ const debugInfo = computed(() => {
       context: props.context || {},
       localStorage: {
         smartir_simulate: localStorage.getItem('smartir_simulate_not_installed'),
-        theme: localStorage.getItem('theme')
+        theme: localStorage.getItem(THEME_KEY)
       }
     }, null, 2),
     

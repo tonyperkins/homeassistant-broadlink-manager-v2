@@ -111,6 +111,7 @@ import { smartirService } from './services/smartir'
 import api from './services/api'
 import packageJson from '../package.json'
 import { copyToClipboard as copyToClipboardUtil, downloadFile } from './utils/clipboard'
+import { loadTheme, saveTheme } from '@/utils/theme'
 
 const toastRef = ref(null)
 
@@ -147,23 +148,17 @@ const themeTooltip = computed(() => {
   return tooltips[theme.value]
 })
 
+const applyTheme = (newTheme) => {
+  theme.value = newTheme
+  document.body.classList.toggle('medium-mode', newTheme === 'medium')
+  document.body.classList.toggle('dark-mode', newTheme === 'dark')
+}
+
 const cycleTheme = () => {
   const themes = ['light', 'medium', 'dark']
   const currentIndex = themes.indexOf(theme.value)
-  const nextIndex = (currentIndex + 1) % themes.length
-  theme.value = themes[nextIndex]
-  
-  // Remove all theme classes
-  document.body.classList.remove('medium-mode', 'dark-mode')
-  
-  // Add the appropriate class
-  if (theme.value === 'medium') {
-    document.body.classList.add('medium-mode')
-  } else if (theme.value === 'dark') {
-    document.body.classList.add('dark-mode')
-  }
-  
-  localStorage.setItem('theme', theme.value)
+  applyTheme(themes[(currentIndex + 1) % themes.length])
+  saveTheme(theme.value)
 }
 
 const checkSmartIR = async () => {
@@ -291,23 +286,7 @@ const updateSmartIRIndex = async () => {
 
 onMounted(async () => {
   // Load theme preference
-  const savedTheme = localStorage.getItem('theme')
-  if (savedTheme && ['light', 'medium', 'dark'].includes(savedTheme)) {
-    theme.value = savedTheme
-    if (savedTheme === 'medium') {
-      document.body.classList.add('medium-mode')
-    } else if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode')
-    }
-  } else {
-    // Migrate old darkMode setting
-    const savedDarkMode = localStorage.getItem('darkMode')
-    if (savedDarkMode === 'true') {
-      theme.value = 'dark'
-      document.body.classList.add('dark-mode')
-      localStorage.setItem('theme', 'dark')
-    }
-  }
+  applyTheme(loadTheme())
   
   // Check SmartIR status
   await checkSmartIR()

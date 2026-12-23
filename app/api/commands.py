@@ -1736,7 +1736,12 @@ def learn_command_direct_stream():
             # Only report ready once the device has actually accepted IR learning
             # mode; the UI tells the user to press the button at this point.
             if command_type != "rf" and not learner.start_ir_learning():
-                yield f"data: {json.dumps({'status': 'error', 'message': learner.last_error, 'error_type': 'learn_failed'})}\n\n"
+                error_data = {
+                    "status": "error",
+                    "message": learner.last_error,
+                    "error_type": "learn_failed",
+                }
+                yield f"data: {json.dumps(error_data)}\n\n"
                 return
 
             yield f"data: {json.dumps({'status': 'ready', 'message': f'Ready to learn {command_type.upper()} command'})}\n\n"

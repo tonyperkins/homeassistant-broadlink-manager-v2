@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+## [0.5.1-beta.18] - 2026-12-23
+
+### Fixed
+- Theme choice is remembered, and no longer changes the theme in Zigbee2MQTT or other add-ons that share the same browser storage (#63).
+
+
 ## [0.5.1-beta.17] - 2026-12-23
 
 ### Fixed

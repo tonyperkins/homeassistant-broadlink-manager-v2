@@ -77,5 +77,32 @@ class TestRFLearningBlockedError:
         assert learner.last_error is None
 
 
+@pytest.mark.unit
+class TestIRLearningErrors:
+    """Regression tests for issue #59: a device that never entered learning
+    mode was reported as a timeout waiting for the remote"""
+
+    def test_enter_learning_failure_is_reported(self, learner):
+        learner.device.enter_learning.side_effect = RuntimeError("no response")
+
+        assert learner.learn_ir_command(timeout=5) is None
+        assert (
+            learner.last_error == "Device did not enter IR learning mode: no response"
+        )
+        learner.device.check_data.assert_not_called()
+
+    def test_capture_failure_is_reported(self, learner):
+        learner.device.check_data.side_effect = RuntimeError("connection lost")
+
+        assert learner.learn_ir_command(timeout=5) is None
+        assert learner.last_error == "Error during IR learning: connection lost"
+
+    def test_timeout_leaves_last_error_none(self, learner):
+        learner.device.check_data.side_effect = broadlink.exceptions.StorageError(-5)
+
+        assert learner.learn_ir_command(timeout=2) is None
+        assert learner.last_error is None
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

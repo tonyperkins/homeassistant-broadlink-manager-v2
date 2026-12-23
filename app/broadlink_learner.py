@@ -86,6 +86,32 @@ class BroadlinkLearner:
             self._authenticated = False
             return False
 
+    def start_ir_learning(self) -> bool:
+        """
+        Put the device into IR learning mode
+
+        Returns:
+            True once the device has accepted the request. On failure returns
+            False and sets last_error to a user-facing message.
+        """
+        self.last_error = None
+
+        if not self._authenticated:
+            logger.error("Device not authenticated")
+            self.last_error = "Device not authenticated"
+            return False
+
+        logger.info(f"Entering IR learning mode (device type {self.device_type:#06x})")
+        try:
+            self.device.enter_learning()
+        except Exception as e:
+            logger.error(f"Device did not enter IR learning mode: {e}", exc_info=True)
+            self.last_error = f"Device did not enter IR learning mode: {e}"
+            return False
+
+        logger.info("Device accepted IR learning mode")
+        return True
+
     def learn_ir_command(self, timeout: int = 30) -> Optional[str]:
         """
         Learn an IR command (1-step process)
@@ -100,18 +126,18 @@ class BroadlinkLearner:
             timeout: Maximum seconds to wait for command
 
         Returns:
-            Base64 encoded command data, or None if timeout/error
+            Base64 encoded command data, or None if timeout/error. last_error
+            is set for errors and left as None for a plain timeout.
         """
-        if not self._authenticated:
-            logger.error("Device not authenticated")
+        if not self.start_ir_learning():
             return None
+        return self.capture_ir_command(timeout)
+
+    def capture_ir_command(self, timeout: int = 30) -> Optional[str]:
+        """Poll for an IR command after start_ir_learning() has succeeded"""
+        self.last_error = None
 
         try:
-            # Step 1: Enter learning mode
-            logger.info("Entering IR learning mode")
-            self.device.enter_learning()
-
-            # Step 2: Poll for data
             start_time = time.time()
             storage_errors = 0
             check_count = 0
@@ -157,7 +183,8 @@ class BroadlinkLearner:
             return None
 
         except Exception as e:
-            logger.error(f"Error during IR learning: {e}")
+            logger.error(f"Error during IR learning: {e}", exc_info=True)
+            self.last_error = f"Error during IR learning: {e}"
             return None
 
     def learn_rf_command_with_progress(

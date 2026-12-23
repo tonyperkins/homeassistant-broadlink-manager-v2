@@ -1650,8 +1650,12 @@ def _learning_connection(server, device_id, entity_id):
         return None
     if len(raw) != 6:
         return None
-    return {**saved, "mac_bytes": raw, "type_hex": hex(kind),
-            "model": saved.get("model", "Unknown")}
+    return {
+        **saved,
+        "mac_bytes": raw,
+        "type_hex": hex(kind),
+        "model": saved.get("model", "Unknown"),
+    }
 
 
 @api_bp.route("/commands/learn/direct/stream", methods=["POST"])
@@ -1707,7 +1711,9 @@ def learn_command_direct_stream():
                     # Cache for future use
                     web_server.cache_connection_info(entity_id, connection_info)
                 else:
-                    connection_info = _learning_connection(web_server, device_id, entity_id)
+                    connection_info = _learning_connection(
+                        web_server, device_id, entity_id
+                    )
             else:
                 yield f"data: {json.dumps({'status': 'connecting', 'message': 'Using cached connection...'})}\n\n"
 
@@ -1725,6 +1731,12 @@ def learn_command_direct_stream():
             # Authenticate
             if not learner.authenticate():
                 yield f"data: {json.dumps({'status': 'error', 'message': 'Failed to authenticate'})}\n\n"
+                return
+
+            # Only report ready once the device has actually accepted IR learning
+            # mode; the UI tells the user to press the button at this point.
+            if command_type != "rf" and not learner.start_ir_learning():
+                yield f"data: {json.dumps({'status': 'error', 'message': learner.last_error, 'error_type': 'learn_failed'})}\n\n"
                 return
 
             yield f"data: {json.dumps({'status': 'ready', 'message': f'Ready to learn {command_type.upper()} command'})}\n\n"
@@ -1803,13 +1815,16 @@ def learn_command_direct_stream():
                     "step": "capture",
                 }
                 yield f"data: {json.dumps(data)}\n\n"
-                result = learner.learn_ir_command(timeout=30)
+                result = learner.capture_ir_command(timeout=30)
                 if result:
                     base64_data = result
                     frequency = None
                     yield f"data: {json.dumps({'status': 'captured', 'message': 'IR command captured'})}\n\n"
                 else:
-                    yield f"data: {json.dumps({'status': 'error', 'message': 'Timeout - no IR signal detected'})}\n\n"
+                    error_message = (
+                        learner.last_error or "Timeout - no IR signal detected"
+                    )
+                    yield f"data: {json.dumps({'status': 'error', 'message': error_message})}\n\n"
                     return
 
             # Save command
@@ -1973,6 +1988,11 @@ def learn_command_direct():
                 base64_data = result
                 frequency = None
             else:
+                if learner.last_error:
+                    return (
+                        jsonify({"success": False, "error": learner.last_error}),
+                        500,
+                    )
                 return (
                     jsonify(
                         {

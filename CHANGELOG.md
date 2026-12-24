@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.5.1-beta.19] - 2026-12-24
+
+### Added
+- Table view for learning AC commands, with sortable columns and filters for mode, temperature, fan, swing and preset. "Learn All Remaining" and "Clear All" act on the filtered rows (#65).
+
+### Changed
+- AC commands are listed and learned with temperature changing fastest, so mode, fan and swing stay the same between most steps (#64).
+
+### Fixed
+- "Learn All Remaining" no longer stops responding after the first command.
+
 ## [0.5.1-beta.18] - 2026-12-23
 
 ### Fixed

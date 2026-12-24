@@ -74,8 +74,49 @@
       </span>
     </div>
 
+    <div v-if="platform === 'climate'" class="view-toggle-group" role="group" aria-label="Command view">
+      <button
+        type="button"
+        class="view-toggle-btn"
+        :class="{ active: !isTableView }"
+        :aria-pressed="!isTableView"
+        @click="setView('tiles')"
+      >
+        <i class="mdi mdi-view-grid"></i> Tiles
+      </button>
+      <button
+        type="button"
+        class="view-toggle-btn"
+        :class="{ active: isTableView }"
+        :aria-pressed="isTableView"
+        @click="setView('table')"
+      >
+        <i class="mdi mdi-table"></i> Table
+      </button>
+    </div>
+
+    <template v-if="isTableView">
+      <LearningInstructions
+        v-if="learningCommand"
+        :commandType="commandType"
+        :label="learningLabel"
+      />
+      <ClimateCommandTable
+        :rows="visibleCommands"
+        :columns="columns"
+        :commands="commands"
+        :learningCommand="learningCommand"
+        :testingCommand="testingCommand"
+        v-model:filters="filters"
+        v-model:sort="sort"
+        @learn="learnCommand"
+        @test="testCommand"
+        @delete="deleteCommand"
+      />
+    </template>
+
     <!-- Command Learning Grid -->
-    <div class="commands-grid">
+    <div v-else class="commands-grid">
       <div 
         v-for="cmd in commandList" 
         :key="cmd.key"
@@ -96,25 +137,7 @@
         </div>
 
         <!-- Learning Instructions (shown above button when learning) -->
-        <div v-if="learningCommand === cmd.key" class="learning-indicator">
-          <div v-if="commandType === 'ir'" class="ir-learning-steps">
-            <p><strong>Point your remote directly at the Broadlink device and press the button.</strong></p>
-            <small>Listening for up to 30 seconds...</small>
-          </div>
-          <div v-else class="rf-learning-steps">
-            <p class="rf-title"><strong>Learning request sent to device.</strong></p>
-            <p class="rf-subtitle">RF learning is a <strong>two-step process</strong>:</p>
-            <ol>
-              <li>
-                <strong>Step 1 - Frequency Sweep (~10-15 seconds):</strong> Press and hold the button on your remote until the notification updates.
-              </li>
-              <li>
-                <strong>Step 2 - Learn Signal:</strong> Press and release the button once.
-              </li>
-            </ol>
-            <p class="rf-note">Follow the Home Assistant notifications (🔔) for real-time instructions.</p>
-          </div>
-        </div>
+        <LearningInstructions v-if="learningCommand === cmd.key" :commandType="commandType" />
 
         <div class="command-actions">
           <button 
@@ -150,19 +173,19 @@
       <button 
         @click="learnAllSequentially" 
         class="btn-secondary"
-        :disabled="learningCommand !== null || learnedCount === totalCommands"
+        :disabled="learningCommand !== null || unlearnedVisible.length === 0"
       >
         <i class="mdi mdi-play-circle"></i>
-        Learn All Remaining
+        {{ isFiltered ? `Learn Remaining Shown (${unlearnedVisible.length})` : 'Learn All Remaining' }}
       </button>
       
       <button 
         @click="clearAll" 
         class="btn-text"
-        :disabled="learnedCount === 0"
+        :disabled="clearableKeys.length === 0"
       >
         <i class="mdi mdi-delete-sweep"></i>
-        Clear All
+        {{ isFiltered ? `Clear Shown (${clearableKeys.length})` : 'Clear All' }}
       </button>
     </div>
 
@@ -181,9 +204,9 @@
     <!-- Confirm Clear All Dialog -->
     <ConfirmDialog
       :isOpen="confirmClearAll"
-      title="Delete All Learned Commands?"
-      message="Are you sure you want to delete all learned commands? This cannot be undone.\n\nYou will need to re-learn all commands."
-      confirmText="Delete All"
+      :title="isFiltered ? 'Delete Shown Commands?' : 'Delete All Learned Commands?'"
+      :message="clearMessage"
+      :confirmText="isFiltered ? 'Delete Shown' : 'Delete All'"
       cancelText="Cancel"
       :dangerMode="true"
       @confirm="handleClearAllConfirm"
@@ -196,6 +219,14 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useToast } from '@/composables/useToast'
 import ConfirmDialog from '../common/ConfirmDialog.vue'
+import ClimateCommandTable from './ClimateCommandTable.vue'
+import LearningInstructions from './LearningInstructions.vue'
+import {
+  buildClimateCommands,
+  filterCommands,
+  getClimateColumns,
+  sortCommands
+} from '@/utils/climateCommands'
 import api from '@/services/api'
 
 const toast = useToast()
@@ -256,81 +287,9 @@ const commandList = computed(() => {
   const list = []
   
   if (props.platform === 'climate') {
-    const modes = props.config.modes || []
-    const fanModes = props.config.fanModes || []
-    const swingModes = props.config.swingModes || []
-    const presetModes = props.config.presetModes || []
-    const minTemp = props.config.minTemp || 16
-    const maxTemp = props.config.maxTemp || 30
-    
-    // Always add 'off' command first if it exists in commands (even if not in operationModes)
-    // This handles SmartIR profiles where 'off' is a standalone command
-    const hasOffInModes = modes.includes('off')
-    const hasOffCommand = props.modelValue && props.modelValue.off
-    
-    if (!hasOffInModes && hasOffCommand) {
-      list.push({
-        key: 'off',
-        label: 'Power Off',
-        description: 'Turn device off (standalone command)',
-        icon: 'mdi mdi-power',
-        mode: 'off'
-      })
-    }
-    
-    // Generate commands for each mode/temp/fan/swing/preset combination
-    modes.forEach(mode => {
-      if (mode === 'off') {
-        list.push({
-          key: 'off',
-          label: 'Power Off',
-          description: 'Turn device off',
-          icon: 'mdi mdi-power',
-          mode: 'off'
-        })
-      } else {
-        // For each temperature
-        for (let temp = minTemp; temp <= maxTemp; temp++) {
-          fanModes.forEach(fanMode => {
-            // If swing modes configured, iterate through them
-            const swingList = swingModes.length > 0 ? swingModes : [null]
-            swingList.forEach(swingMode => {
-              // If preset modes configured, iterate through them
-              const presetList = presetModes.length > 0 ? presetModes : [null]
-              presetList.forEach(presetMode => {
-                // Build key and label
-                let key = `${mode}_${temp}_${fanMode}`
-                let label = `${mode.toUpperCase()} ${temp}°C ${fanMode}`
-                let description = `Mode: ${mode}, Temp: ${temp}°C, Fan: ${fanMode}`
-                
-                if (swingMode) {
-                  key += `_${swingMode}`
-                  label += ` ${swingMode}`
-                  description += `, Swing: ${swingMode}`
-                }
-                
-                if (presetMode) {
-                  key += `_${presetMode}`
-                  label += ` [${presetMode}]`
-                  description += `, Preset: ${presetMode}`
-                }
-                
-                list.push({
-                  key,
-                  label,
-                  description,
-                  icon: getModeIcon(mode),
-                  mode,
-                  temp,
-                  fanMode,
-                  swingMode,
-                  presetMode
-                })
-              })
-            })
-          })
-        }
-      }
+    const hasOffCommand = Boolean(props.modelValue && props.modelValue.off)
+    buildClimateCommands(props.config, { hasOffCommand }).forEach(cmd => {
+      list.push({ ...cmd, icon: getModeIcon(cmd.mode) })
     })
   } else if (props.platform === 'media_player') {
     const features = props.config.features || []
@@ -406,6 +365,44 @@ const commandList = computed(() => {
   return list
 })
 
+// Prefixed because all Home Assistant add-ons share one localStorage (#63)
+const VIEW_KEY = 'broadlink_manager_climate_learning_view'
+const view = ref(localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'tiles')
+const isTableView = computed(() => props.platform === 'climate' && view.value === 'table')
+
+function setView(newView) {
+  view.value = newView
+  localStorage.setItem(VIEW_KEY, newView)
+}
+
+const columns = computed(() => getClimateColumns(commandList.value))
+const filters = ref({ mode: '', temp: '', fanMode: '', swingMode: '', presetMode: '' })
+const sort = ref({ field: '', descending: false })
+
+// Filters and sorting only apply in the table, where their controls are visible
+const isFiltered = computed(() => isTableView.value && Object.values(filters.value).some(v => v !== ''))
+const visibleCommands = computed(() => {
+  if (!isTableView.value) return commandList.value
+  return sortCommands(filterCommands(commandList.value, filters.value), columns.value, sort.value)
+})
+const unlearnedVisible = computed(() => visibleCommands.value.filter(cmd => !commands.value[cmd.key]))
+const clearableKeys = computed(() => {
+  // Unfiltered, include learned commands that no longer match the configured modes
+  if (!isFiltered.value) return Object.keys(commands.value)
+  return visibleCommands.value.map(cmd => cmd.key).filter(key => commands.value[key])
+})
+const clearMessage = computed(() => {
+  const count = clearableKeys.value.length
+  const what = isFiltered.value
+    ? `the ${count} learned command${count !== 1 ? 's' : ''} matching the current filters`
+    : 'all learned commands'
+  return `Are you sure you want to delete ${what}? This cannot be undone.\n\nYou will need to re-learn them.`
+})
+const learningLabel = computed(() => {
+  const cmd = commandList.value.find(c => c.key === learningCommand.value)
+  return cmd ? cmd.label : ''
+})
+
 const totalCommands = computed(() => commandList.value.length)
 const learnedCount = computed(() => Object.keys(commands.value).length)
 const progressPercentage = computed(() => {
@@ -430,6 +427,7 @@ async function learnCommand(cmd) {
 
   // Validate that a Broadlink device is selected
   if (!localBroadlinkDevice.value) {
+    stopSequentialLearning()
     showDeviceError.value = true
     // Scroll to top to show the error
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -478,13 +476,14 @@ async function learnCommand(cmd) {
       // If sequential learning, move to next
       if (sequentialLearning.value && sequentialQueue.value.length > 0) {
         setTimeout(() => {
+          learningCommand.value = null
           const nextCmd = sequentialQueue.value.shift()
           if (nextCmd) {
             learnCommand(nextCmd)
-          } else {
-            sequentialLearning.value = false
           }
         }, 1000)
+      } else {
+        stopSequentialLearning()
       }
     } else {
       throw new Error(result.error || 'Failed to learn command')
@@ -492,13 +491,17 @@ async function learnCommand(cmd) {
   } catch (error) {
     console.error('Error learning command:', error)
     toast.error(`Error learning command: ${error.message}`)
-    sequentialLearning.value = false
-    sequentialQueue.value = []
+    stopSequentialLearning()
   } finally {
     if (!sequentialLearning.value) {
       learningCommand.value = null
     }
   }
+}
+
+function stopSequentialLearning() {
+  sequentialLearning.value = false
+  sequentialQueue.value = []
 }
 
 async function testCommand(key) {
@@ -554,7 +557,7 @@ function handleDeleteConfirm() {
 }
 
 function learnAllSequentially() {
-  const unlearned = commandList.value.filter(cmd => !commands.value[cmd.key])
+  const unlearned = unlearnedVisible.value
   
   if (unlearned.length === 0) {
     // All commands already learned, nothing to do
@@ -575,7 +578,7 @@ function clearAll() {
 }
 
 function handleClearAllConfirm() {
-  commands.value = {}
+  clearableKeys.value.forEach(key => delete commands.value[key])
   emit('update:modelValue', commands.value)
   confirmClearAll.value = false
 }
@@ -739,6 +742,7 @@ onMounted(async () => {
 
 // Clean up polling on unmount
 onUnmounted(() => {
+  stopSequentialLearning()
   stopPendingCommandsPolling()
 })
 </script>
@@ -887,6 +891,33 @@ onUnmounted(() => {
   font-size: 14px;
   color: var(--secondary-text-color);
   font-weight: 600;
+}
+
+.view-toggle-group {
+  display: flex;
+  width: fit-content;
+  margin-bottom: 12px;
+  border: 1px solid var(--ha-border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.view-toggle-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: transparent;
+  border: none;
+  color: var(--ha-text-secondary-color);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.view-toggle-btn.active {
+  background: var(--ha-primary-color);
+  color: white;
 }
 
 .commands-grid {
@@ -1067,15 +1098,6 @@ onUnmounted(() => {
   cursor: not-allowed;
 }
 
-.learning-indicator {
-  margin-bottom: 12px;
-  padding: 12px;
-  background: rgba(var(--primary-color-rgb, 3, 169, 244), 0.1);
-  border-radius: 8px;
-  border-left: 4px solid rgb(var(--primary-color-rgb, 3, 169, 244));
-  text-align: left;
-}
-
 .pulse-ring {
   width: 40px;
   height: 40px;
@@ -1098,60 +1120,6 @@ onUnmounted(() => {
     transform: scale(0.8);
     opacity: 1;
   }
-}
-
-.learning-indicator p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--primary-text-color);
-}
-
-.ir-learning-steps p {
-  margin: 0 0 6px 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.ir-learning-steps small {
-  font-size: 12px;
-  color: var(--secondary-text-color);
-}
-
-.rf-learning-steps {
-  text-align: left;
-}
-
-.rf-title {
-  margin: 0 0 8px 0;
-  font-size: 14px;
-  color: var(--primary-text-color);
-}
-
-.rf-subtitle {
-  margin: 0 0 12px 0;
-  font-size: 13px;
-  color: var(--primary-text-color);
-}
-
-.rf-learning-steps ol {
-  margin: 0 0 12px 0;
-  padding-left: 20px;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.rf-learning-steps li {
-  margin-bottom: 10px;
-}
-
-.rf-note {
-  margin: 12px 0 0 0;
-  padding: 10px 12px;
-  background: rgba(255, 193, 7, 0.15);
-  border-left: 3px solid #ffc107;
-  border-radius: 4px;
-  font-size: 12px;
-  color: var(--primary-text-color);
 }
 
 .quick-actions {
@@ -1346,15 +1314,6 @@ onUnmounted(() => {
 
   .command-header p {
     font-size: 12px;
-  }
-
-  .learning-indicator {
-    font-size: 13px;
-  }
-
-  .rf-learning-steps ol {
-    font-size: 12px;
-    padding-left: 20px;
   }
 
   .quick-actions {

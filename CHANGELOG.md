@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1-beta.20] - 2026-12-25
+
 ### Changed
 - Documentation and the "Generate Entities" result now explain where generated entities appear in Home Assistant, including the Helpers tab (discussion #66).
 

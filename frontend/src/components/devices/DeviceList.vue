@@ -1120,6 +1120,10 @@ const generateEntities = async () => {
         messageParts.push('2. Restart Home Assistant to load the new entities')
       }
       
+      if (broadlinkCount > 0) {
+        messageParts.push('3. Find them in Home Assistant under Settings → Devices & Services, on the Entities or Helpers tab')
+      }
+      
       // Show errors if any
       if (errors.length > 0) {
         title = '⚠️ Entity Generation Completed with Errors'

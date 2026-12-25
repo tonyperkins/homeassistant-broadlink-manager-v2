@@ -30,8 +30,8 @@ Broadlink Manager creates Home Assistant entities (lights, fans, switches, media
 - **Controlled Device**: The device you want to control (TV, fan, light) - the target
 - **Commands**: IR/RF codes learned from your original remote
 - **Device Configuration**: Stored in `devices.json` - defines device settings and entity generation
-- **Template Entities**: Home Assistant entities that use the Broadlink remote to send commands
-- **Helper Entities**: `input_boolean` entities that track device state (on/off)
+- **Template Entities**: Home Assistant entities that use the Broadlink remote to send commands. Home Assistant also lists these on its **Helpers** tab, because Template is a helper integration
+- **Helper Entities**: `input_boolean` entities that track device state (on/off). Not created for stateless devices, which only get `button` entities
 
 ---
 

@@ -410,6 +410,12 @@ The add-on can automatically create Home Assistant entities from your learned co
 
 5. **Restart Home Assistant** and your entities will appear!
 
+#### Where to Find Generated Entities
+
+Generated Broadlink entities are [template entities](https://www.home-assistant.io/integrations/template/). Home Assistant treats Template as a helper integration, so they are listed under **Settings → Devices & Services → Helpers** as well as on the **Entities** tab. They are not listed under the Broadlink integration or attached to your Broadlink device.
+
+To find them, search either tab for the device name you used in Broadlink Manager. For a **Stateless Device**, look for `button.*` entities, one per command (e.g., `button.stereo_volume_up`), not a single `media_player.*` or `switch.*` entity.
+
 #### Supported Entity Types
 
 - **Light**: Requires `light_on` and `light_off` commands (or `light_toggle`)

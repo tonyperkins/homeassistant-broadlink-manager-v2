@@ -397,6 +397,9 @@ This guide helps you diagnose and fix common issues with the Broadlink Manager a
 4. **Check entity registry**:
    - Settings → Devices & Services → Entities
    - Search for entity names
+   - Also check the **Helpers** tab: generated entities are template entities, which Home Assistant lists there too
+   - They are not listed under the Broadlink integration or its device
+   - Stateless devices create one `button.*` entity per command, not a `media_player`, `light`, etc.
 
 5. **Check logs** for entity loading errors
 

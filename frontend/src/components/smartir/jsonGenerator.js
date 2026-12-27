@@ -60,14 +60,13 @@ export function generateSmartIRJson(profile) {
       }
 
       // Parse flat key: mode_temp_fan[_swing][_preset]
+      // The mode is everything before the temperature, as it can contain underscores (fan_only)
       const parts = key.split('_')
-      if (parts.length < 3) continue // Skip invalid keys
+      const tempIndex = Math.max(parts.findIndex((part, i) => i > 0 && /^\d+(\.\d+)?$/.test(part)), 1)
+      if (parts.length < tempIndex + 2) continue // Skip invalid keys
 
-      const mode = parts[0]
-      const temp = parts[1]
-      const fan = parts[2]
-      const swing = parts[3] || null
-      const preset = parts[4] || null
+      const mode = parts.slice(0, tempIndex).join('_')
+      const [temp, fan, swing = null, preset = null] = parts.slice(tempIndex)
 
       // Build nested structure: mode -> fan -> swing -> temp
       // Temperature is always the leaf string value

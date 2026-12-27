@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- AC operation modes with underscores, such as `fan_only`, are kept as one key when exporting a SmartIR profile and when testing its commands (#67).
+
 ## [0.5.1-beta.20] - 2026-12-25
 
 ### Changed

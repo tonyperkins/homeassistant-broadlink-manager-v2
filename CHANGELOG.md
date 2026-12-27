@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1-beta.21] - 2026-12-27
+
 ### Fixed
 - AC operation modes with underscores, such as `fan_only`, are kept as one key when exporting a SmartIR profile and when testing its commands (#67).
 - The Test button for SmartIR devices sends the code for the selected mode and fan speed. It failed for modes such as `fan_only`, and otherwise always sent the first fan speed (#67).

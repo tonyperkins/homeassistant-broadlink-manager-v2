@@ -21,6 +21,55 @@ def get_web_server():
     return current_app.config.get("web_server")
 
 
+def find_smartir_code(commands, command):
+    """
+    Find the code for a command name in the commands of a SmartIR code file.
+
+    Climate codes are nested (mode -> fan -> swing -> temperature -> preset).
+    Their names are "mode[_temp][_fan][_swing][_preset]", where every part except
+    the temperature can contain underscores (fan_only), so names are matched
+    against the keys in the file instead of being split.
+
+    Parts left out of the name fall back to 24 degrees or the first entry.
+
+    Returns:
+        The code, or None if the file has no code for a part of the name
+    """
+
+    def match_key(options, name):
+        # Longest first, so that "fan_only" wins over "fan"
+        for key in sorted(options, key=len, reverse=True):
+            if name == key or name.startswith(f"{key}_"):
+                return key
+        return None
+
+    key = match_key(commands, command)
+    if not key:
+        return None
+    value = commands[key]
+    rest = command[len(key) + 1 :]
+
+    temp = None
+    temp_match = re.match(r"(\d+(?:\.\d+)?)(?:_|$)", rest)
+    if temp_match:
+        temp = temp_match.group(1)
+        rest = rest[temp_match.end() :]
+
+    while isinstance(value, dict) and value:
+        key = match_key(value, rest)
+        if key:
+            rest = rest[len(key) + 1 :]
+        elif temp in value:
+            key, temp = temp, None
+        else:
+            key = "24" if "24" in value else next(iter(value))
+        value = value[key]
+
+    if rest or temp or not isinstance(value, str):
+        return None
+    return value
+
+
 async def verify_command_in_storage(
     web_server,
     device_name: str,
@@ -611,114 +660,7 @@ def test_command():
                 # Extract the raw code for this command
                 commands_data = code_data.get("commands", {})
 
-                # Check if command is in format "mode_temp_fan[_swing][_preset]"
-                if "_" in command:
-                    parts = command.split("_")
-                    # The mode is everything before the temperature, as it can
-                    # contain underscores (fan_only)
-                    for i, part in enumerate(parts):
-                        if i > 0 and part.isdigit():
-                            parts = ["_".join(parts[:i])] + parts[i:]
-                            break
-                    if len(parts) >= 2:
-                        mode = parts[0]
-                        temp = parts[1] if parts[1].isdigit() else None
-                        fan = parts[2] if len(parts) > 2 else None
-                        swing = parts[3] if len(parts) > 3 else None
-
-                        logger.info(
-                            f"Parsing command: mode='{mode}', temp='{temp}', "
-                            f"fan='{fan}', swing='{swing}'"
-                        )
-
-                        # SmartIR nesting: mode → fan → swing → temp
-                        # Temperature is always the leaf string value
-                        mode_data = commands_data.get(mode)
-                        if isinstance(mode_data, dict):
-                            if fan and fan in mode_data:
-                                fan_data = mode_data[fan]
-                                if isinstance(fan_data, dict):
-                                    if swing and swing in fan_data:
-                                        # mode → fan → swing → temp
-                                        swing_data = fan_data[swing]
-                                        if isinstance(swing_data, dict) and temp:
-                                            raw_code = swing_data.get(temp)
-                                            logger.info(
-                                                f"Found code for {mode}/{fan}/"
-                                                f"{swing}/{temp}°C"
-                                            )
-                                        elif isinstance(swing_data, str):
-                                            raw_code = swing_data
-                                            logger.info(
-                                                f"Found code for {mode}/{fan}/"
-                                                f"{swing}"
-                                            )
-                                        else:
-                                            # No temp match, try first
-                                            raw_code = (
-                                                next(iter(swing_data.values()))
-                                                if swing_data
-                                                else None
-                                            )
-                                    elif temp and temp in fan_data:
-                                        # mode → fan → temp (no swing)
-                                        raw_code = fan_data[temp]
-                                        logger.info(
-                                            f"Found code for {mode}/{fan}/" f"{temp}°C"
-                                        )
-                                    else:
-                                        # No specific temp, use default
-                                        default_temp = "24"
-                                        if default_temp in fan_data:
-                                            raw_code = fan_data[default_temp]
-                                        else:
-                                            raw_code = (
-                                                next(iter(fan_data.values()))
-                                                if fan_data
-                                                else None
-                                            )
-                                        logger.info(
-                                            f"Using default/first temp "
-                                            f"for {mode}/{fan}"
-                                        )
-                                else:
-                                    raw_code = fan_data
-                            else:
-                                # No fan match, try first fan mode
-                                if mode_data:
-                                    first_fan = next(iter(mode_data.values()))
-                                    if isinstance(first_fan, dict):
-                                        raw_code = (
-                                            next(iter(first_fan.values()))
-                                            if first_fan
-                                            else None
-                                        )
-                                    else:
-                                        raw_code = first_fan
-                                else:
-                                    raw_code = None
-                        else:
-                            raw_code = mode_data
-                    else:
-                        raw_code = commands_data.get(command)
-                else:
-                    # Direct command lookup
-                    raw_code = commands_data.get(command)
-
-                # For climate devices, commands may still be nested
-                if isinstance(raw_code, dict):
-                    logger.info(
-                        f"Command '{command}' has additional nesting, "
-                        f"extracting first value"
-                    )
-                    raw_code = next(iter(raw_code.values())) if raw_code else None
-
-                    if isinstance(raw_code, dict):
-                        logger.info(
-                            f"Command '{command}' has multiple levels of "
-                            f"nesting, extracting first value again"
-                        )
-                        raw_code = next(iter(raw_code.values())) if raw_code else None
+                raw_code = find_smartir_code(commands_data, command)
 
                 if not raw_code or not isinstance(raw_code, str):
                     return (

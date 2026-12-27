@@ -76,6 +76,24 @@ test('climate profile nests flat commands correctly', () => {
   assert.equal(json.commands.heat.low['22'], 'JgBQAA2=')
 })
 
+test('climate profile keeps operation modes with underscores in one key', () => {
+  const json = generateSmartIRJson({
+    ...CLIMATE_PROFILE,
+    commands: {
+      fan_only_18_auto: 'JgBQAA3=',
+      cool_me_bro_19_auto_stop: 'JgBQAA4=',
+      fan_only_18_low_swing_eco: 'JgBQAA5=',
+    },
+  })
+  assert.deepEqual(json.commands, {
+    fan_only: {
+      auto: { 18: 'JgBQAA3=' },
+      low: { swing: { 18: { eco: 'JgBQAA5=' } } },
+    },
+    cool_me_bro: { auto: { stop: { 19: 'JgBQAA4=' } } },
+  })
+})
+
 test('non-climate platforms do not include temperatureUnit', () => {
   for (const platform of ['fan', 'media_player', 'light']) {
     const json = generateSmartIRJson({

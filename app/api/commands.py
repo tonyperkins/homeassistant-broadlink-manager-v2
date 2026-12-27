@@ -614,6 +614,12 @@ def test_command():
                 # Check if command is in format "mode_temp_fan[_swing][_preset]"
                 if "_" in command:
                     parts = command.split("_")
+                    # The mode is everything before the temperature, as it can
+                    # contain underscores (fan_only)
+                    for i, part in enumerate(parts):
+                        if i > 0 and part.isdigit():
+                            parts = ["_".join(parts[:i])] + parts[i:]
+                            break
                     if len(parts) >= 2:
                         mode = parts[0]
                         temp = parts[1] if parts[1].isdigit() else None

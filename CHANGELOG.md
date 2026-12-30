@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1-beta.23] - 2026-12-30
+
 ### Fixed
 
 - Adopt and Delete now recognize untracked Broadlink device names containing a slash, such as `MBR B/O shade`. Adopted devices keep their original storage names (#70).

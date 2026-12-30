@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1-beta.22] - 2026-12-30
+
+### Fixed
+
+- Prefer the remote entity’s Home Assistant config entry when device links are missing or ambiguous during learning (#70).
+
 ## [0.5.1-beta.21] - 2026-12-27
 
 ### Fixed

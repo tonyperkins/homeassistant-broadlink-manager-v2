@@ -484,7 +484,7 @@ def discover_untracked_devices():
         return jsonify({"error": str(e)}), 500
 
 
-@api_bp.route("/devices/untracked/<device_name>", methods=["DELETE"])
+@api_bp.route("/devices/untracked/<broadlink_name:device_name>", methods=["DELETE"])
 def delete_untracked_device(device_name):
     """Delete all commands for an untracked device from Broadlink storage"""
     try:
@@ -755,7 +755,10 @@ def get_managed_devices():
         return jsonify({"error": str(e)}), 500
 
 
+# Adopted IDs are exact storage names, which can contain slashes. Keep the
+# single-segment rules ahead of the legacy routes registered in web_server.
 @api_bp.route("/devices/managed/<device_id>", methods=["GET"])
+@api_bp.route("/devices/managed/<broadlink_name:device_id>", methods=["GET"])
 def get_managed_device(device_id):
     """Get a specific managed device"""
     try:
@@ -777,6 +780,7 @@ def get_managed_device(device_id):
 
 
 @api_bp.route("/devices/managed/<device_id>", methods=["PUT"])
+@api_bp.route("/devices/managed/<broadlink_name:device_id>", methods=["PUT"])
 def update_managed_device(device_id):
     """Update a managed device"""
     try:
@@ -859,6 +863,7 @@ def update_managed_device(device_id):
 
 
 @api_bp.route("/devices/managed/<device_id>", methods=["DELETE"])
+@api_bp.route("/devices/managed/<broadlink_name:device_id>", methods=["DELETE"])
 def delete_managed_device(device_id):
     """Delete a managed device and optionally its commands from Broadlink storage"""
     try:

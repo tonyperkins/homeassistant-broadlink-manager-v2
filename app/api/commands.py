@@ -1102,6 +1102,7 @@ def delete_command_from_storage():
 
 
 @api_bp.route("/commands/<device_id>", methods=["GET"])
+@api_bp.route("/commands/<broadlink_name:device_id>", methods=["GET"])
 def get_device_commands(device_id):
     """Get all commands for a device"""
     try:
@@ -1124,7 +1125,7 @@ def get_device_commands(device_id):
         return jsonify({"error": str(e)}), 500
 
 
-@api_bp.route("/commands/broadlink/<device_name>", methods=["GET"])
+@api_bp.route("/commands/broadlink/<broadlink_name:device_name>", methods=["GET"])
 def get_broadlink_commands(device_name):
     """Get learned commands from Broadlink storage files"""
     try:

@@ -195,6 +195,11 @@ Find which Broadlink device owns a specific device's commands.
 
 Discover devices that exist in Broadlink storage but are not tracked in metadata.
 
+Use the exact returned `device_name` for command lookup, adoption and deletion.
+For example, `MBR B/O shade` becomes `MBR%20B%2FO%20shade` in the URL.
+Flask decodes the slash before routing, so these routes accept the full name across
+path segments. Adoption keeps the same name as the managed device ID.
+
 **Endpoint:** `GET /api/devices/discover`
 
 **Response:**

@@ -431,6 +431,29 @@ class TestGetHaConfigEntry:
             }
         }
 
+    @pytest.mark.parametrize("links", [[], ["entry-1"]])
+    def test_prefers_entity_config_entry(self, tmp_path, config_entries, links):
+        """A renamed remote can have missing or conflicting device links (#70)."""
+        entity = {
+            "entity_id": "remote.kitchen_broadlink_remote",
+            "config_entry_id": "entry-2",
+            "device_id": "dev-1",
+        }
+        config_entries["data"]["entries"][1]["title"] = "Wi-Fi Universal Remote"
+        device = {"id": "dev-1", "config_entries": links}
+        self._write_ha_storage(
+            tmp_path,
+            {
+                "core.config_entries": config_entries,
+                "core.entity_registry": {"data": {"entities": [entity]}},
+                "core.device_registry": {"data": {"devices": [device]}},
+            },
+        )
+        manager = BroadlinkDeviceManager("http://localhost:8123", "token", str(tmp_path))
+        entry = manager.get_ha_config_entry(entity["entity_id"])
+        assert entry is not None
+        assert entry["host"] == "192.168.100.10"
+
     def test_matches_via_registries_after_entity_rename(self, tmp_path, config_entries):
         """Entity renamed in HA should still resolve via entity/device registries"""
         self._write_ha_storage(

@@ -132,8 +132,7 @@ class BroadlinkDeviceManager:
         """
         Resolve an entity to its Broadlink config entry via HA registries.
 
-        Walks entity registry -> device registry -> config entries, which is
-        immune to entity/device renames (unlike name-based matching).
+        Prefer the entity’s own config entry, then try device links and MAC.
 
         Args:
             entity_id: Entity ID (e.g., "remote.living_room_rm4_pro")
@@ -145,14 +144,18 @@ class BroadlinkDeviceManager:
         try:
             entity_registry = self._read_ha_storage("core.entity_registry")
             entities = (entity_registry or {}).get("entities", [])
-            device_id = next(
-                (
-                    e.get("device_id")
-                    for e in entities
-                    if e.get("entity_id") == entity_id and e.get("device_id")
-                ),
-                None,
-            )
+            entity = next((e for e in entities if e.get("entity_id") == entity_id), {})
+            entry_id = entity.get("config_entry_id")
+            if entry_id:
+                for entry in entries:
+                    if (
+                        entry.get("domain") == "broadlink"
+                        and entry.get("entry_id") == entry_id
+                    ):
+                        logger.info("Matched %s via entity config_entry_id", entity_id)
+                        return entry
+
+            device_id = entity.get("device_id")
             if not device_id:
                 logger.debug(f"No device_id in entity registry for {entity_id}")
                 return None
